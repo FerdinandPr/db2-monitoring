@@ -5,7 +5,7 @@ Container-basierte Monitoring-Umgebung für Db2 LUW (11.1 oder neuer):
 ```
 Db2  ──SQL (MON_GET_*)──▶  db2-exporter  ──/metrics──▶  Prometheus ──┐
                            (Python, ibm_db)              (+ Alerts)     ├──▶  Grafana
-db2diag -f -json ────────▶ db2diag-shipper ──push──────▶  Loki ───────┘     (3 Dashboards)
+db2diag -f -json ────────▶ db2diag-shipper ──push──────▶  Loki ───────┘     (4 Dashboards)
                            (auf dem Db2-Server)          (+ Alerts)
 ```
 
@@ -85,6 +85,8 @@ cd sidecar && podman compose up -d --build
 Die Dashboards sind in Grafana editierbar. Änderungen landen dann in der Grafana-Datenbank. Damit sie dauerhaft im Repo bleiben: *Export → Save to file* und die Datei unter `config/grafana/dashboards/` ersetzen.
 
 **Db2 diag.log**: Anzahl Critical/Severe/Error/Warning, Einträge je Level als Balken, die häufigsten ADM/SQL-Meldungen und die Einträge selbst (aufklappbar mit allen Feldern). Filter nach Host, Instanz, Level und Suchtext (Regex).
+
+**Db2 diag.log Bubbles**: Die Einträge je Level als Bubbles auf einer Zeitachse. X ist die Zeit, Y das Level, die Größe der Bubble entspricht der Anzahl im Zeitabschnitt (Fläche proportional), jedes Level hat seine Farbe. Darunter die Summe je Level im gewählten Zeitraum. Die Daten kommen aus Prometheus (`db2diag:entries:count1m`, siehe *Historie in Prometheus*), funktionieren also auch über lange Zeiträume. Das Panel nutzt das Plugin [Business Charts](https://grafana.com/grafana/plugins/volkovlabs-echarts-panel/) (Apache ECharts). Grafana lädt es beim Start über `GF_PLUGINS_PREINSTALL`, das braucht Internetzugang zu grafana.com. Der Chart-Code steht lesbar in `config/grafana/panels/db2-diag-bubbles.echarts.js`. Nach Änderungen daran `python3 scripts/build-bubbles-dashboard.py` ausführen, das schreibt das Dashboard-JSON neu.
 
 ## Alerts
 

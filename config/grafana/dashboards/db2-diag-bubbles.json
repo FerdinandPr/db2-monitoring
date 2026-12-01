@@ -1,0 +1,279 @@
+{
+  "uid": "db2-diag-bubbles",
+  "title": "Db2 diag.log Bubbles",
+  "description": "db2diag-Eintraege je Level als Bubbles (Groesse = Anzahl). Daten aus Prometheus (Loki-Recording-Rules).",
+  "tags": [
+    "db2"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "refresh": "1m",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "links": [
+    {
+      "title": "Db2 diag.log",
+      "type": "link",
+      "icon": "dashboard",
+      "url": "/d/db2-diag/db2-diag-log?${__url_time_range}"
+    },
+    {
+      "title": "Db2 Übersicht",
+      "type": "link",
+      "icon": "dashboard",
+      "url": "/d/db2-overview/db2-ubersicht?${__url_time_range}"
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "host",
+        "label": "Host",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "query": {
+          "query": "label_values(db2diag:entries:count1m, host)",
+          "refId": "host"
+        },
+        "definition": "label_values(db2diag:entries:count1m, host)",
+        "refresh": 2,
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "sort": 1,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      },
+      {
+        "name": "instance",
+        "label": "Instanz",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "query": {
+          "query": "label_values(db2diag:entries:count1m{host=~\"$host\"}, db2_instance)",
+          "refId": "instance"
+        },
+        "definition": "label_values(db2diag:entries:count1m{host=~\"$host\"}, db2_instance)",
+        "refresh": 2,
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "sort": 1,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "volkovlabs-echarts-panel",
+      "title": "Bubbles je Level",
+      "description": "X = Zeit, Y = Level, Groesse = Anzahl Eintraege im Zeitabschnitt (Flaeche proportional), Farbe je Level. Mauszeiger auf eine Bubble zeigt Zeit und Anzahl. Klick auf ein Level in der Legende blendet es aus.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 14
+      },
+      "interval": "1m",
+      "maxDataPoints": 60,
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "range": true,
+          "instant": false,
+          "expr": "sum by (level) (sum_over_time(db2diag:entries:count1m{host=~\"$host\", db2_instance=~\"$instance\"}[$__interval]))",
+          "legendFormat": "{{level}}"
+        }
+      ],
+      "options": {
+        "renderer": "canvas",
+        "map": "none",
+        "editorMode": "code",
+        "editor": {
+          "format": "auto"
+        },
+        "getOption": "/*\n * Business Charts (volkovlabs-echarts-panel): db2diag-Eintraege als Bubbles.\n * X = Zeit, Y = Level, Groesse = Anzahl Eintraege im Zeitabschnitt, Farbe je Level.\n * Daten: Prometheus, Abfrage A = sum by (level) (... db2diag:entries:count1m ...).\n *\n * Quelle fuer das Panel \"Bubbles je Level\" in config/grafana/dashboards/db2-diag-bubbles.json\n * (wird mit scripts/build-bubbles-dashboard.py dort eingesetzt).\n */\nconst ORDER = [\"info\", \"event\", \"warning\", \"error\", \"severe\", \"critical\"];\nconst COLORS = {\n  info: \"#73BF69\",\n  event: \"#5794F2\",\n  warning: \"#FADE2A\",\n  error: \"#FF9830\",\n  severe: \"#F2495C\",\n  critical: \"#8F1A2B\",\n  unknown: \"#8E8E8E\",\n};\nconst theme = context.grafana.theme;\nconst textColor = theme.colors.text.secondary;\n\nconst points = {};\nlet max = 0;\ncontext.panel.data.series.forEach((frame) => {\n  const time = frame.fields.find((f) => f.type === \"time\");\n  const value = frame.fields.find((f) => f.type === \"number\");\n  if (!time || !value) {\n    return;\n  }\n  const level = String((value.labels && value.labels.level) || \"unknown\").toLowerCase();\n  const list = (points[level] = points[level] || []);\n  for (let i = 0; i < time.values.length; i++) {\n    const v = value.values[i];\n    if (v === null || v === undefined || !(v > 0)) {\n      continue;\n    }\n    const count = Math.round(v);\n    list.push([time.values[i], level, count]);\n    max = Math.max(max, count);\n  }\n});\n\n// Level von unten (Info) nach oben (Critical), unbekannte Level dahinter\nconst levels = ORDER.filter((l) => points[l] && points[l].length)\n  .concat(Object.keys(points).filter((l) => !ORDER.includes(l) && points[l].length));\n\n// Flaeche proportional zur Anzahl: Durchmesser ~ Wurzel, 8..48 px\nconst size = (count) => 8 + 40 * Math.sqrt(count / (max || 1));\n\nconst fmt = (ms) =>\n  new Date(ms).toLocaleString(\"de-DE\", {\n    day: \"2-digit\", month: \"2-digit\", year: \"numeric\", hour: \"2-digit\", minute: \"2-digit\",\n  });\n\nconst range = context.panel.data.timeRange;\n\nreturn {\n  backgroundColor: \"transparent\",\n  animation: false,\n  title: levels.length\n    ? undefined\n    : { text: \"Keine Eintraege im Zeitraum\", left: \"center\", top: \"middle\",\n        textStyle: { color: textColor, fontSize: 14, fontWeight: \"normal\" } },\n  tooltip: {\n    trigger: \"item\",\n    formatter: (p) => `${fmt(p.value[0])}<br/>${p.marker}<b>${p.value[1]}</b>: ${p.value[2]} Eintraege`,\n  },\n  legend: { top: 0, data: levels, textStyle: { color: textColor } },\n  grid: { left: 70, right: 30, top: 36, bottom: 30 },\n  xAxis: {\n    type: \"time\",\n    min: range ? range.from.valueOf() : undefined,\n    max: range ? range.to.valueOf() : undefined,\n    axisLabel: { color: textColor, hideOverlap: true },\n    axisLine: { lineStyle: { color: theme.colors.border.medium } },\n    splitLine: { show: false },\n  },\n  yAxis: {\n    type: \"category\",\n    data: levels,\n    axisLabel: { color: textColor },\n    axisLine: { lineStyle: { color: theme.colors.border.medium } },\n    splitLine: { show: true, lineStyle: { color: theme.colors.border.weak } },\n  },\n  series: levels.map((level) => ({\n    name: level,\n    type: \"scatter\",\n    data: points[level],\n    symbolSize: (v) => size(v[2]),\n    itemStyle: {\n      color: COLORS[level] || COLORS.unknown,\n      opacity: 0.75,\n      borderColor: theme.colors.background.primary,\n      borderWidth: 1,\n    },\n    emphasis: { focus: \"series\", itemStyle: { opacity: 1 } },\n  })),\n};\n"
+      }
+    },
+    {
+      "id": 2,
+      "type": "bargauge",
+      "title": "Eintraege je Level im Zeitraum",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 24,
+        "h": 6
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "range": false,
+          "instant": true,
+          "expr": "sum by (level) (sum_over_time(db2diag:entries:count1m{host=~\"$host\", db2_instance=~\"$instance\"}[$__range]))",
+          "legendFormat": "{{level}}"
+        }
+      ],
+      "options": {
+        "orientation": "vertical",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "valueMode": "color",
+        "namePlacement": "auto",
+        "sizing": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#8E8E8E"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "info"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#73BF69"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "event"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#5794F2"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "warning"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FADE2A"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "error"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#FF9830"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "severe"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#F2495C"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "critical"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8F1A2B"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

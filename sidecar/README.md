@@ -31,7 +31,7 @@ DB2_CONTAINER=sc-db2 ../scripts/workload.sh 100
 
 | Dienst     | URL                           | Hinweis |
 |------------|-------------------------------|---------|
-| Grafana    | http://localhost:3000         | admin/admin. Dashboards *Db2 Übersicht*, *Db2 Top SQL*, *Db2 diag.log* |
+| Grafana    | http://localhost:3000         | admin/admin. Dashboards *Db2 Übersicht*, *Db2 Top SQL*, *Db2 diag.log*, *Db2 diag.log Bubbles* |
 | Prometheus | http://localhost:9090         | Status → Targets |
 | Exporter   | http://localhost:9953/metrics | |
 | Loki       | http://localhost:3100/ready   | |

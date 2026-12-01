@@ -48,11 +48,14 @@ Das Image (`diag-sidecar/Containerfile`):
 Der Start (`diag-sidecar/start-shipper.sh`):
 1. wartet, bis `/database/config/db2inst1/sqllib/db2profile` existiert, also das Db2-Setup die Instanz angelegt hat,
 2. legt den Benutzer `db2inst1` mit derselben UID/GID wie `sqllib` im Volume an,
-3. lädt `db2profile` und startet den Shipper als `db2inst1`.
+3. sucht `db2diag.log` unter `sqllib/db2dump/DIAG*/` bzw. `sqllib/db2dump/` und wartet, bis die Datei existiert,
+4. lädt `db2profile` und startet den Shipper als `db2inst1` mit `db2diag -f -json <Pfad zu db2diag.log>`.
+
+Die Datei wird ausdrücklich übergeben: Ohne Datei liest `db2diag` von stdin, sobald stdin kein Terminal ist (im Container nie). Mit `-f` bricht es dann ab (`Input from a pipe (FIFO) is not allowed`). Ein anderer Pfad lässt sich mit `DB2DIAG_FILE` setzen, ein ganz eigener Befehl mit `DB2DIAG_CMD`.
 
 Danach gilt alles, was im Haupt-README unter *db2diag.log* steht: Neustart von `db2diag`, wenn es abbricht (zum Beispiel solange `db2diag.log` noch nicht existiert), Puffer bei nicht erreichbarem Loki, Labels und Structured Metadata.
 
-Einstellungen (Umgebungsvariablen im Service `db2diag-sidecar`): `LOKI_URL`, `DB2DIAG_CMD`, `HOST_LABEL`, `EXTRA_LABELS`, `LOG_LEVEL` sowie alle weiteren Variablen des Shippers (`BATCH_SIZE`, `LOKI_USERNAME` …). `DB2INSTANCE` und `DB2_INSTANCE_HOME` legen fest, welche Instanz verwendet wird.
+Einstellungen (Umgebungsvariablen im Service `db2diag-sidecar`): `LOKI_URL`, `DB2DIAG_FILE`, `DB2DIAG_CMD`, `HOST_LABEL`, `EXTRA_LABELS`, `LOG_LEVEL` sowie alle weiteren Variablen des Shippers (`BATCH_SIZE`, `LOKI_USERNAME` …). `DB2INSTANCE` und `DB2_INSTANCE_HOME` legen fest, welche Instanz verwendet wird.
 
 Falls `db2diag` mit dem read-only eingebundenen Volume nicht zurechtkommt, sieht man das in `podman logs sc-db2diag-sidecar` (Zeilen `db2diag: ...`). Dann in `compose.yaml` beim Sidecar `:ro` entfernen.
 

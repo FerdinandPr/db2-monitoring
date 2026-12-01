@@ -173,6 +173,26 @@ Das Skript kopiert den Shipper in den Container `db2-test` und startet ihn dort 
 | Db2DiagErrorsHigh | mehr als 20 Errors in 15 Minuten |
 | Db2DiagSilent | 6 Stunden lang kein Eintrag von einem Host (Shipper läuft nicht?) |
 
+### Historie in Prometheus (Recording Rules)
+
+Loki bewahrt die Einträge nur `LOKI_RETENTION` lang auf. Für längere Trends berechnet der Loki-Ruler jede Minute Kennzahlen aus den Einträgen und schreibt sie per `remote_write` nach Prometheus (`config/loki/rules/fake/db2diag-recording.yml`):
+
+| Metrik | Labels | Inhalt |
+|---|---|---|
+| `db2diag:entries:count1m` | `host`, `db2_instance`, `db`, `level` | Einträge pro Minute |
+| `db2diag:msgid:count1m` | `host`, `db2_instance`, `level`, `msgid` | Einträge pro Minute je ADM-/SQL-Meldung |
+
+Die Werte bleiben so lange wie alle anderen Metriken (`PROMETHEUS_RETENTION`). Im Dashboard *Db2 diag.log* zeigt der Bereich *Historie* die letzten 30 Tage. Beispiele für eigene Abfragen:
+
+```promql
+# Errors pro Tag je Instanz
+sum by (db2_instance) (sum_over_time(db2diag:entries:count1m{level="error"}[1d]))
+# Wie oft kam ADM1823E in den letzten 90 Tagen?
+sum(sum_over_time(db2diag:msgid:count1m{msgid="ADM1823E"}[90d]))
+```
+
+Dafür sind nötig: `ruler.wal` und `ruler.remote_write` in `config/loki/loki.yaml` sowie `--web.enable-remote-write-receiver` bei Prometheus (in beiden Compose-Dateien gesetzt). Nur Labels mit wenigen Werten aggregieren, nicht `pid`, `appid` oder den Meldungstext.
+
 ## Berechtigungen
 
 Der Exporter braucht nur Lesezugriff auf die Monitoring-Funktionen. Benutzer `DB2MON` anlegen (OS oder LDAP), dann als DBADM bzw. SECADM:

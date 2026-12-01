@@ -30,6 +30,7 @@ services:
       - --storage.tsdb.path=/prometheus
       - --storage.tsdb.retention.time=${PROMETHEUS_RETENTION:-30d}
       - --web.enable-lifecycle
+      - --web.enable-remote-write-receiver   # Recording Rules aus dem Loki-Ruler
     volumes:
       - ./config/prometheus:/etc/prometheus:ro,Z
       - prometheus-data:/prometheus

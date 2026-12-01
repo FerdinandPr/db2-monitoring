@@ -324,7 +324,9 @@ def static_labels():
 
 def run_command(cmd, builder, sender, stop_event):
     LOG.info("Starte: %s", " ".join(cmd))
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    # stdin auf /dev/null: sonst liest db2diag von einer geerbten Pipe (Container, nohup ...)
+    # und bricht mit "-follow" ab ("Input from a pipe (FIFO) is not allowed").
+    proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     threading.Thread(target=_log_stderr, args=(proc,), daemon=True).start()
     parser = StreamParser()
     decoder = codecs.getincrementaldecoder("utf-8")("replace")

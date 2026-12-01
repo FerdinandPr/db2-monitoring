@@ -24,4 +24,4 @@ echo "db2diag-sidecar: Instanzbesitzer $INST (uid=$uid, gid=$gid), Home $INST_HO
 
 export HOME="$INST_HOME" USER="$INST" LOGNAME="$INST" DB2INSTANCE="$INST"
 export DB2DIAG_CMD="${DB2DIAG_CMD:-db2diag -f -json}"
-exec runuser -u "$INST" -- bash -c ". '$PROFILE' && exec python3 -u /opt/db2diag-shipper/db2diag_shipper.py"
+exec runuser -u "$INST" -- bash -c ". '$PROFILE' && exec python3 -u /opt/db2diag-shipper/db2diag_shipper.py" < /dev/null

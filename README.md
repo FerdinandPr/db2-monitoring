@@ -130,7 +130,7 @@ Der Shipper (`diag-shipper/db2diag_shipper.py`) läuft auf dem Db2-Server als In
 - Die Logzeile ist der komplette JSON-Eintrag. In Grafana Explore lässt sich damit per `| json` nach jedem Feld filtern.
 - Labels: `job=db2diag`, `host`, `db2_instance`, `db`, `member`, `level` (klein geschrieben: critical, severe, error, warning, info, event) und die Werte aus `EXTRA_LABELS`.
 - Zusätzliche Felder (Structured Metadata): `function`, `component`, `probe`, `pid`, `tid`, `eduid`, `eduname`, `appid`, `apphdl`, `authid`, `proc` und `msgid`. `msgid` ist die erste ADMxxxx- bzw. SQLxxxx-Nummer im Eintrag.
-- Der Zeitstempel kommt aus dem Eintrag selbst: bevorzugt aus `timestamp_unix_nano`, sonst aus `timestamp` plus `timezone` (db2diag liefert den Offset in einem eigenen Feld). Ist er älter als 6 Tage, wird die aktuelle Zeit verwendet, weil Loki so alte Einträge ablehnt. Der Originalwert steht dann in `db2_timestamp`.
+- Der Zeitstempel kommt aus dem Eintrag selbst: aus `timestamp` plus `timezone` (db2diag liefert den Offset in einem eigenen Feld). `timestamp_unix_nano` dient nur als Ersatz, weil Db2 es teils um eine Stunde verschoben liefert. Ist er älter als 6 Tage, wird die aktuelle Zeit verwendet, weil Loki so alte Einträge ablehnt. Der Originalwert steht dann in `db2_timestamp`.
 
 Die Feldnamen der JSON-Ausgabe werden unabhängig von der Schreibweise erkannt (`LEVEL`, `level`, `DB`, `dbname` …). Beim Start schreibt der Shipper die Felder des ersten Eintrags ins Log. Fehlt im Dashboard etwas, sieht man dort, wie die Felder heißen.
 

@@ -154,14 +154,17 @@ class RecordBuilder:
         msgid = _MSGID.search(line)
         if msgid:
             meta["msgid"] = msgid.group(1)
-        # db2diag -json: "timestamp" ohne Offset, Zeitzone separat in "timezone" (z. B. "+060");
-        # "timestamp_unix_nano" ist eindeutig und wird bevorzugt.
-        raw_ts = _pick(flat, "timestamp_unix_nano", "timestampunixnano")
-        if not raw_ts:
-            raw_ts = _pick(flat, "timestamp", "time", "ts", "datetime", "recordtime")
+        # db2diag -json: "timestamp" ohne Offset, Zeitzone separat in "timezone" (z. B. "+060").
+        # "timestamp_unix_nano" nur als Ersatz: Db2 liefert es teils um eine Stunde verschoben
+        # (gesehen: timestamp 11:46:28, timezone +000, unix_nano = 10:46:28 UTC).
+        raw_ts = _pick(flat, "timestamp", "time", "ts", "datetime", "recordtime")
+        if raw_ts:
             tz = _pick(flat, "timezone", "tz")
-            if raw_ts and tz and _DB2_TS.match(raw_ts) and not _DB2_TS.match(raw_ts).group(8):
+            m = _DB2_TS.match(raw_ts)
+            if tz and m and not m.group(8):
                 raw_ts += tz if tz[0] in "+-" else "+" + tz
+        else:
+            raw_ts = _pick(flat, "timestamp_unix_nano", "timestampunixnano")
         return self._finish(labels, raw_ts, line, meta)
 
     def from_text(self, text):

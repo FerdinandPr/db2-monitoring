@@ -47,6 +47,15 @@ ruler:
       directory: /etc/loki/rules
   rule_path: /loki/rules-temp
   enable_api: true
+  # Recording Rules (rules/fake/db2diag-recording.yml) -> Prometheus
+  # Prometheus braucht dafuer --web.enable-remote-write-receiver
+  wal:
+    dir: /loki/ruler-wal
+  remote_write:
+    enabled: true
+    clients:
+      prometheus:
+        url: http://prometheus:9090/api/v1/write
 
 analytics:
   reporting_enabled: false

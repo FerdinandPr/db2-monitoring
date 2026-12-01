@@ -1,0 +1,19 @@
+# Recording Rules: Kennzahlen aus den db2diag-Eintraegen fuer Prometheus.
+# Der Loki-Ruler wertet die Abfragen jede Minute aus und schickt das Ergebnis per
+# remote_write an Prometheus (siehe ruler.remote_write in config/loki/loki.yaml).
+# Dort gilt die Prometheus-Retention (PROMETHEUS_RETENTION), unabhaengig von LOKI_RETENTION.
+#
+# Nur Labels mit wenigen Werten verwenden (host, db2_instance, db, level, msgid),
+# nicht pid, appid, function o. Ae. - sonst entstehen sehr viele Zeitreihen.
+
+groups:
+  - name: db2diag-recording
+    interval: 1m
+    rules:
+      # Eintraege pro Minute je Host/Instanz/Datenbank/Level
+      - record: db2diag:entries:count1m
+        expr: sum by (host, db2_instance, db, level) (count_over_time({job="db2diag"}[1m]))
+
+      # Eintraege pro Minute je ADM-/SQL-Meldung
+      - record: db2diag:msgid:count1m
+        expr: sum by (host, db2_instance, level, msgid) (count_over_time({job="db2diag"} | msgid != "" [1m]))

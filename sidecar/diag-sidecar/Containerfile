@@ -18,5 +18,8 @@ RUN if ! command -v python3 >/dev/null 2>&1; then \
 COPY diag-shipper/db2diag_shipper.py /opt/db2diag-shipper/db2diag_shipper.py
 COPY sidecar/diag-sidecar/start-shipper.sh /opt/db2diag-shipper/start-shipper.sh
 
+# Windows-Checkouts (core.autocrlf) liefern CRLF - bash bricht dann ab ("set: pipefail").
+RUN sed -i 's/\r$//' /opt/db2diag-shipper/start-shipper.sh /opt/db2diag-shipper/db2diag_shipper.py
+
 # Ersetzt das Setup-Skript des Db2-Images: hier wird keine Instanz gestartet.
 ENTRYPOINT ["/bin/bash", "/opt/db2diag-shipper/start-shipper.sh"]

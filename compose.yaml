@@ -65,6 +65,9 @@ services:
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/db2-overview.json
       GF_DEFAULT_TIMEZONE: ${TZ:-Europe/Berlin}
+      # Business Charts (Apache ECharts) fuer das Dashboard "Db2 diag.log Bubbles";
+      # wird beim Start von grafana.com geladen (Internetzugang noetig)
+      GF_PLUGINS_PREINSTALL: ${GRAFANA_PLUGINS:-volkovlabs-echarts-panel}
     volumes:
       - ./config/grafana/provisioning:/etc/grafana/provisioning:ro,Z
       - ./config/grafana/dashboards:/var/lib/grafana/dashboards:ro,Z

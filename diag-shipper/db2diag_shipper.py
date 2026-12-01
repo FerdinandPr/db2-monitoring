@@ -84,6 +84,8 @@ def parse_timestamp(value):
     if not value:
         return None
     value = str(value).strip()
+    if value.isdigit() and len(value) >= 16:  # timestamp_unix_nano
+        return dt.datetime.fromtimestamp(int(value) / 1e9, tz=dt.timezone.utc)
     m = _DB2_TS.match(value)
     if m:
         y, mo, d, h, mi, s, frac, off = m.groups()
@@ -143,15 +145,23 @@ class RecordBuilder:
         meta = {}
         for name, cands in (("function", ("function", "func")), ("pid", ("pid",)), ("tid", ("tid",)),
                             ("eduid", ("eduid",)), ("eduname", ("eduname",)), ("appid", ("appid", "applid", "applicationid")),
-                            ("apphdl", ("apphdl", "applicationhandle")), ("proc", ("proc", "procname", "processname")),
-                            ("hostname", ("hostname", "host"))):
+                            ("apphdl", ("apphdl", "applicationhandle")), ("proc", ("proc", "process", "procname", "processname")),
+                            ("hostname", ("hostname", "host")), ("component", ("component",)),
+                            ("probe", ("probe",)), ("authid", ("authid",))):
             v = _pick(flat, *cands)
             if v:
                 meta[name] = v[:200]
         msgid = _MSGID.search(line)
         if msgid:
             meta["msgid"] = msgid.group(1)
-        raw_ts = _pick(flat, "timestamp", "time", "ts", "datetime", "recordtime")
+        # db2diag -json: "timestamp" ohne Offset, Zeitzone separat in "timezone" (z. B. "+060");
+        # "timestamp_unix_nano" ist eindeutig und wird bevorzugt.
+        raw_ts = _pick(flat, "timestamp_unix_nano", "timestampunixnano")
+        if not raw_ts:
+            raw_ts = _pick(flat, "timestamp", "time", "ts", "datetime", "recordtime")
+            tz = _pick(flat, "timezone", "tz")
+            if raw_ts and tz and _DB2_TS.match(raw_ts) and not _DB2_TS.match(raw_ts).group(8):
+                raw_ts += tz if tz[0] in "+-" else "+" + tz
         return self._finish(labels, raw_ts, line, meta)
 
     def from_text(self, text):

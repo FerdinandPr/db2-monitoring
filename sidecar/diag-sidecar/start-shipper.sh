@@ -23,5 +23,21 @@ fi
 echo "db2diag-sidecar: Instanzbesitzer $INST (uid=$uid, gid=$gid), Home $INST_HOME"
 
 export HOME="$INST_HOME" USER="$INST" LOGNAME="$INST" DB2INSTANCE="$INST"
-export DB2DIAG_CMD="${DB2DIAG_CMD:-db2diag -f -json}"
+# db2diag bekommt die Datei als Argument: ohne Datei liest es von stdin, sobald stdin kein
+# Terminal ist (im Container nie), und bricht mit -f ab ("Input from a pipe (FIFO) ...").
+if [ -z "${DB2DIAG_CMD:-}" ]; then
+  if [ -z "${DB2DIAG_FILE:-}" ]; then
+    shopt -s nullglob
+    echo "db2diag-sidecar: warte auf db2diag.log unter $INST_HOME/sqllib/db2dump ..."
+    while :; do
+      for f in "$INST_HOME"/sqllib/db2dump/DIAG*/db2diag.log "$INST_HOME"/sqllib/db2dump/db2diag.log; do
+        [ -f "$f" ] && { DB2DIAG_FILE="$f"; break 2; }
+      done
+      sleep 10
+    done
+  fi
+  DB2DIAG_CMD="db2diag -f -json $DB2DIAG_FILE"
+fi
+export DB2DIAG_CMD
+echo "db2diag-sidecar: Befehl $DB2DIAG_CMD"
 exec runuser -u "$INST" -- bash -c ". '$PROFILE' && exec python3 -u /opt/db2diag-shipper/db2diag_shipper.py" < /dev/null
